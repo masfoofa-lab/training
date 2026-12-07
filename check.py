@@ -34,7 +34,13 @@ EXPECTED = {
     "2.4b": "389c900197ade74de47f7750ffe1a38b0eb87e53bf5a3cfdd2f91c770ad68a69",
     "2.6": "909d92858750d23eb67a28065da3f1e0da7e230a06af1b799bbfe2ab8ceed34d",
     "2.7": "168e7c9c4a566a94b60f5daa25399474a06a8140343dd32c490f0e81c811dd84",
+    "3.1": "34e9a530820b10097d3d168b8200a0b60074f7f827422d41b2ce404a06039864",
+    "3.2": "0fae3b63579b6874902c61b0ed24a46d9e788d7f937b3fe9634fb16622a258e2",
+    "3.3": "1cecf3d836dee3fdd33d7e2471050e87598ead1db052f158f865fbc3bd8e0468",
+    "3.5": "bd8eaa77360ee46782632a45c62f07ae43117ec482b5b04c502ab5e84d349ffd",
 }
+
+PNG_OUT = {"2.5": "results/2.5_lengths.png", "3.4": "results/3.4_libsize.png"}
 
 # id: (answer file, kind, hint in Arabic, local_only)
 EXERCISES = {
@@ -63,6 +69,13 @@ EXERCISES = {
     "2.6": ("2.6.py", "output", "استخدم SeqIO.parse ورتّب حسب len(record.seq) تنازلياً.", False),
     "2.7": ("2.7.ipynb", "notebook", "شغّل كل الخلايا من البداية (Restart & Run All) واحفظ الدفتر.", False),
     "cp2": ("variants_by_feature.py", "cp2", "راجع: المتغيرات PASS فقط، وكل متغير يُعدّ مرة واحدة لكل نوع، وترتيب per_gene.", False),
+    "3.1": ("3.1.R", "output", "الطول = end - start + 1، واطبع الوسيط بـ sprintf(\"%.1f\\n\", ...).", False),
+    "3.2": ("3.2.R", "output", "filter ثم mutate ثم group_by ثم summarise ثم arrange(desc(n), chrom)، واطبع بـ cat(format_tsv(...)).", False),
+    "3.3": ("3.3.R", "output", "حوّل الجدول إلى الشكل الطويل بـ pivot_longer، ثم left_join مع العينات.", False),
+    "3.4": ("3.4.R", "png_script", "احفظ الشكل بـ ggsave في results/3.4_libsize.png، وأنشئ المجلد أولاً.", False),
+    "3.5": ("3.5.R", "output", "احسب CPM لكل عمود، ثم عدّ الجينات التي CPM >= 50 في 6 عينات على الأقل.", False),
+    "3.6": ("3.6.qmd", "quarto", "يحتاج الملف عنواناً (title) و3 كتل كود R على الأقل، ثم شغّل quarto render.", True),
+    "cp3": ("cp3_report.R", "cp3", "راجع: log2(CPM+1)، وأكثر 200 جين تبايناً، و prcomp(center=TRUE, scale.=FALSE).", False),
 }
 
 
@@ -83,7 +96,11 @@ def sandbox():
 
 
 def interp(fname):
-    return [sys.executable] if fname.endswith(".py") else ["bash"]
+    if fname.endswith(".py"):
+        return [sys.executable]
+    if fname.endswith(".R"):
+        return ["Rscript"]
+    return ["bash"]
 
 
 def png_size(path):
@@ -173,6 +190,16 @@ def check(ex):
             if not log:
                 return "fail", "الملف موجود لكنه لم يُحفظ في commit بعد."
             return ("pass" if text else "fail"), ""
+        if kind == "quarto":
+            text = open(path, encoding="utf-8").read()
+            if not text.lstrip().startswith("---") or "title:" not in text.split("---")[1]:
+                return "fail", "الملف يجب أن يبدأ بترويسة YAML فيها title."
+            if text.count("```{r") < 3:
+                return "fail", "تحتاج 3 كتل كود R على الأقل."
+            html = path[:-4] + ".html"
+            if not os.path.exists(html) or os.path.getmtime(html) < os.path.getmtime(path):
+                return "fail", "لم تجد answers/3.6.html أحدث من الملف. شغّل: quarto render answers/3.6.qmd"
+            return "pass", ""
         if kind == "notebook":
             nb = json.load(open(path))
             cells = [c for c in nb.get("cells", []) if c.get("cell_type") == "code" and "".join(c.get("source", "")).strip()]
@@ -246,9 +273,9 @@ def check(ex):
                 return ("pass" if norm(out) == "\n".join(exp) else "fail"), ""
             if kind == "png_script":
                 run(interp(fname) + [os.path.join("answers", fname)], box)
-                png = os.path.join(box, "results", "2.5_lengths.png")
+                png = os.path.join(box, PNG_OUT[ex])
                 if not os.path.exists(png):
-                    return "fail", "لم يُنشأ الملف results/2.5_lengths.png."
+                    return "fail", f"لم يُنشأ الملف {PNG_OUT[ex]}."
                 size = png_size(png)
                 if not size or size[0] < 300 or size[1] < 200:
                     return "fail", "الملف ليس صورة PNG صالحة أو أنها صغيرة جداً."
@@ -268,6 +295,47 @@ def check(ex):
                 if norm(open(pg).read()) != norm(exp_pg):
                     return "fail", "per_gene.tsv غير صحيح أو غير مرتب كما هو مطلوب."
                 for name in ("by_feature.png", "qual_hist.png"):
+                    pth = os.path.join(out, name)
+                    if not os.path.exists(pth) or not png_size(pth):
+                        return "fail", f"الصورة {name} غير موجودة أو غير صالحة."
+                return "pass", ""
+            if kind == "cp3":
+                import numpy as np
+                genes, nsamp = rng.randint(250, 350), rng.choice([8, 10, 12])
+                conds = ["control"] * (nsamp // 2) + ["heat"] * (nsamp // 2)
+                names = [f"X{k + 1:02d}" for k in range(nsamp)]
+                mat = []
+                for g in range(genes):
+                    base = rng.choice([5, 20, 80, 300, 1200])
+                    fold = rng.choice([1] * 7 + [4, 0.25])
+                    mat.append([max(0, int(round(base * (fold if c == "heat" else 1) * rng.uniform(0.6, 1.4)))) + 1 for c in conds])
+                cf, sf = os.path.join(box, "c.tsv"), os.path.join(box, "s.tsv")
+                with open(cf, "w") as fh:
+                    fh.write("gene_id\t" + "\t".join(names) + "\n")
+                    for g, row in enumerate(mat):
+                        fh.write(f"G{g + 1:04d}\t" + "\t".join(map(str, row)) + "\n")
+                with open(sf, "w") as fh:
+                    fh.write("sample_id\tcondition\n")
+                    for n, c in zip(names, conds):
+                        fh.write(f"{n}\t{c}\n")
+                m = np.array(mat, dtype=float)
+                lc = np.log2(m / m.sum(axis=0) * 1e6 + 1)
+                top = lc[np.argsort(-lc.var(axis=1, ddof=1), kind="stable")[:200]]
+                x = top.T - top.T.mean(axis=0)
+                u, d, _ = np.linalg.svd(x, full_matrices=False)
+                pc1 = u[:, 0] * d[0]
+                out = os.path.join(box, "cp3_out")
+                r = run(interp(fname) + [os.path.join("answers", fname), cf, sf, out], box)
+                sc = os.path.join(out, "pca_scores.tsv")
+                if not os.path.exists(sc):
+                    return "fail", "لم يُنشأ pca_scores.tsv. " + (r.stderr.strip().splitlines() or [""])[-1][:100]
+                rows = [l.split() for l in open(sc).read().strip().splitlines()]
+                if rows[0][:2] != ["sample_id", "PC1"] or [r_[0] for r_ in rows[1:]] != names:
+                    return "fail", "أعمدة pca_scores.tsv أو أسماء العينات أو ترتيبها غير صحيحة."
+                got = np.array([float(r_[1]) for r_ in rows[1:]])
+                if not np.allclose(np.abs(got), np.abs(pc1), atol=1e-3 * max(1, np.abs(pc1).max())):
+                    return "fail", "قيم PC1 لا تطابق الحساب المتوقع."
+                for name in ("pca.png", "heatmap.png"):
                     pth = os.path.join(out, name)
                     if not os.path.exists(pth) or not png_size(pth):
                         return "fail", f"الصورة {name} غير موجودة أو غير صالحة."
