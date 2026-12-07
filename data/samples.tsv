@@ -1,0 +1,13 @@
+sample_id	condition	tissue	replicate	reads_file
+S01	control	leaf	1	S01.fastq.gz
+S02	control	leaf	2	S02.fastq.gz
+S03	control	leaf	3	S03.fastq.gz
+S04	control	root	1	S04.fastq.gz
+S05	control	root	2	S05.fastq.gz
+S06	control	root	3	S06.fastq.gz
+S07	heat	leaf	1	S07.fastq.gz
+S08	heat	leaf	2	S08.fastq.gz
+S09	heat	leaf	3	S09.fastq.gz
+S10	heat	root	1	S10.fastq.gz
+S11	heat	root	2	S11.fastq.gz
+S12	heat	root	3	S12.fastq.gz

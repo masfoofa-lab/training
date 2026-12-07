@@ -1,0 +1,16 @@
+name: Check answers
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run the Masfoofa checker
+        run: python3 check.py --ci --summary "$GITHUB_STEP_SUMMARY"
