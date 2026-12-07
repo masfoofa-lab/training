@@ -12,5 +12,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install Python libraries used in the lessons
+        run: pip install pandas matplotlib seaborn biopython
       - name: Run the Masfoofa checker
         run: python3 check.py --ci --summary "$GITHUB_STEP_SUMMARY"

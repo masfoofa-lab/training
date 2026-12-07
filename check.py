@@ -11,7 +11,7 @@ Your answers live in the answers/ folder. Each answer script runs in a
 temporary copy of the repository, so nothing you do can damage the data.
 Only the Python standard library is used.
 """
-import gzip, hashlib, os, platform, random, shutil, subprocess, sys, tempfile
+import gzip, hashlib, json, os, platform, random, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ANS = os.path.join(ROOT, "answers")
@@ -29,6 +29,11 @@ EXPECTED = {
     "1.6": "0ec2ffa1705b6c8639c94ef69380804da42785fb9b1c4310c9518cf1f439ac2b",
     "1.7": "2c128cf37953a3b05f472ebfeec452e73e5794b8ab100f331116c6df4b4f2039",
     "1.9": "2a22de0da8f5c7908363b246cdcc61c543de63e9fe85f34f23001358b9cc0299",
+    "2.3": "9ba2fcfdc4f9aad414965915dcef537c0632adfe0aff29c0eaa1a0e7c45c1bed",
+    "2.4a": "5a5a6aa53a9cba65969263979d3cb52c614d9b0ce21e0567ad1ae4a51150111f",
+    "2.4b": "389c900197ade74de47f7750ffe1a38b0eb87e53bf5a3cfdd2f91c770ad68a69",
+    "2.6": "909d92858750d23eb67a28065da3f1e0da7e230a06af1b799bbfe2ab8ceed34d",
+    "2.7": "168e7c9c4a566a94b60f5daa25399474a06a8140343dd32c490f0e81c811dd84",
 }
 
 # id: (answer file, kind, hint in Arabic, local_only)
@@ -49,6 +54,15 @@ EXERCISES = {
     "1.8": ("gc.sh", "gc_script", "يجب أن يقرأ السكربت اسم الملف من $1 ويطبع رقماً واحداً بمنزلتين عشريتين.", False),
     "1.9": ("1.9.txt", "text", "اكتب الإجابات الأربع بالترتيب مفصولة بفواصل، مثل: a,b,c,d", False),
     "cp1": ("fastq_summary.sh", "summary_script", "راجع ترتيب الأعمدة، وسطر العناوين، وعدد المنازل العشرية.", False),
+    "2.1": ("seqtools.py", "pyfunc", "جرّب دالتيك على تسلسلات قصيرة بنفسك، وانتبه للحروف الصغيرة وللحرف N.", False),
+    "2.2": ("2.2.py", "fasta_script", "اقرأ اسم الملف من sys.argv[1]، وتذكّر أن التسلسل قد يمتد على عدة أسطر.", False),
+    "2.3": ("2.3.py", "output", "استخدم gzip.open بالوضع \"rt\"، وسطر التسلسل هو الثاني من كل 4 أسطر.", False),
+    "2.4a": ("2.4a.py", "output", "اجمع كل عمود (عينة) ثم رتّب تنازلياً.", False),
+    "2.4b": ("2.4b.py", "output", "اجمع العدّ لكل جين عبر العينات، ثم اربطه بجدول الجينات، ثم groupby.", False),
+    "2.5": ("2.5.py", "png_script", "تأكد أن السكربت يحفظ الصورة في results/2.5_lengths.png وينشئ المجلد إن لم يوجد.", False),
+    "2.6": ("2.6.py", "output", "استخدم SeqIO.parse ورتّب حسب len(record.seq) تنازلياً.", False),
+    "2.7": ("2.7.ipynb", "notebook", "شغّل كل الخلايا من البداية (Restart & Run All) واحفظ الدفتر.", False),
+    "cp2": ("variants_by_feature.py", "cp2", "راجع: المتغيرات PASS فقط، وكل متغير يُعدّ مرة واحدة لكل نوع، وترتيب per_gene.", False),
 }
 
 
@@ -66,6 +80,56 @@ def sandbox():
     shutil.copytree(os.path.join(ROOT, "data"), os.path.join(tmp, "data"))
     shutil.copytree(ANS, os.path.join(tmp, "answers"))
     return tmp
+
+
+def interp(fname):
+    return [sys.executable] if fname.endswith(".py") else ["bash"]
+
+
+def png_size(path):
+    with open(path, "rb") as fh:
+        head = fh.read(24)
+    if head[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def fake_gff_vcf(box, rng):
+    gff, vcf = os.path.join(box, "t.gff3"), os.path.join(box, "t.vcf")
+    feats = []
+    with open(gff, "w") as fh:
+        fh.write("##gff-version 3\n")
+        for g in range(rng.randint(5, 12)):
+            s = rng.randint(1, 4000)
+            e = s + rng.randint(200, 900)
+            gid = f"G{g + 1:02d}"
+            fh.write(f"chr1\tt\tgene\t{s}\t{e}\t.\t+\t.\tID={gid}\n")
+            feats.append(("gene", s, e, gid))
+            a = s + rng.randint(0, 100)
+            b = a + rng.randint(50, 150)
+            fh.write(f"chr1\tt\texon\t{a}\t{b}\t.\t+\t.\tID={gid}.e1;Parent={gid}\n")
+            feats.append(("exon", a, b, gid))
+            fh.write(f"chr1\tt\tCDS\t{a + 10}\t{b - 10}\t.\t+\t0\tID={gid}.c1;Parent={gid}\n")
+            feats.append(("CDS", a + 10, b - 10, gid))
+    by_type = {"gene": 0, "exon": 0, "CDS": 0, "intergenic": 0}
+    per_gene = {}
+    with open(vcf, "w") as fh:
+        fh.write("##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n")
+        for i, pos in enumerate(sorted(rng.sample(range(1, 5500), rng.randint(40, 90)))):
+            q = round(rng.uniform(5, 99), 1)
+            filt = "PASS" if q >= 20 else "LowQual"
+            fh.write(f"chr1\t{pos}\tv{i}\tA\tG\t{q}\t{filt}\tDP=30\n")
+            if filt != "PASS":
+                continue
+            types = {t for t, s, e, _ in feats if s <= pos <= e}
+            for t in types:
+                by_type[t] += 1
+            if "gene" not in types:
+                by_type["intergenic"] += 1
+            for t, s, e, g in feats:
+                if t == "gene" and s <= pos <= e:
+                    per_gene[g] = per_gene.get(g, 0) + 1
+    return gff, vcf, by_type, per_gene
 
 
 def run(cmd, cwd):
@@ -109,12 +173,30 @@ def check(ex):
             if not log:
                 return "fail", "الملف موجود لكنه لم يُحفظ في commit بعد."
             return ("pass" if text else "fail"), ""
+        if kind == "notebook":
+            nb = json.load(open(path))
+            cells = [c for c in nb.get("cells", []) if c.get("cell_type") == "code" and "".join(c.get("source", "")).strip()]
+            if len(cells) < 3 or not any(c.get("cell_type") == "markdown" for c in nb.get("cells", [])):
+                return "fail", "الدفتر يحتاج 3 خلايا كود على الأقل وخلية شرح (Markdown) واحدة."
+            for c in cells:
+                if c.get("execution_count") is None:
+                    return "fail", "بعض الخلايا لم تُشغَّل. استخدم Restart & Run All ثم احفظ."
+                if any(o.get("output_type") == "error" for o in c.get("outputs", [])):
+                    return "fail", "في الدفتر خلية تنتهي بخطأ."
+            last = cells[-1].get("outputs", [])
+            text = ""
+            for o in last:
+                if o.get("output_type") == "stream":
+                    text += "".join(o.get("text", ""))
+                elif "data" in o:
+                    text += "".join(o["data"].get("text/plain", ""))
+            return ("pass" if digest(ex, text) == EXPECTED[ex] else "fail"), ""
         if kind == "text":
             return ("pass" if digest(ex, open(path).read()) == EXPECTED[ex] else "fail"), ""
         box = sandbox()
         try:
             if kind == "output":
-                out = run(["bash", os.path.join("answers", fname)], box).stdout
+                out = run(interp(fname) + [os.path.join("answers", fname)], box).stdout
                 return ("pass" if digest(ex, out) == EXPECTED[ex] else "fail"), ""
             if kind == "structure":
                 run(["bash", os.path.join("answers", fname)], box)
@@ -131,6 +213,65 @@ def check(ex):
                     return "fail", "run.sh غير موجود أو غير قابل للتنفيذ."
                 return "pass", ""
             rng = random.Random()
+            if kind == "pyfunc":
+                tests = ["", "acgt", "GGGG", "ATNNGC"] + ["".join(rng.choice("ACGTacgtN") for _ in range(rng.randint(1, 60))) for _ in range(20)]
+                code = ("import json, sys; sys.path.insert(0, 'answers'); import seqtools as m; "
+                        "t = json.loads(sys.argv[1]); "
+                        "print(json.dumps([[round(m.gc_content(x), 4), m.reverse_complement(x)] for x in t]))")
+                r = run([sys.executable, "-c", code, json.dumps(tests)], box)
+                if r.returncode != 0:
+                    return "fail", "تعذّر استدعاء الدالتين: " + (r.stderr.strip().splitlines() or [""])[-1][:120]
+                got = json.loads(r.stdout)
+                comp = {"A": "T", "T": "A", "G": "C", "C": "G", "N": "N"}
+                for x, (gc, rc) in zip(tests, got):
+                    u = x.upper()
+                    exp_gc = 100 * (u.count("G") + u.count("C")) / len(u) if u else 0.0
+                    if abs(gc - exp_gc) > 0.001:
+                        return "fail", f"gc_content({x!r}) أعطت {gc} والمتوقع {exp_gc:.4f}."
+                    if rc != "".join(comp[b] for b in reversed(u)):
+                        return "fail", f"reverse_complement({x!r}) غير صحيحة."
+                return "pass", ""
+            if kind == "fasta_script":
+                f = os.path.join(box, "t.fasta")
+                exp = []
+                with open(f, "w") as fh:
+                    for k in range(rng.randint(3, 9)):
+                        name = f"seq{k + 1}"
+                        seq = "".join(rng.choice("ACDEFGHIKLMNPQRSTVWY") for _ in range(rng.randint(10, 250)))
+                        fh.write(f">{name} test protein\n")
+                        for j in range(0, len(seq), 60):
+                            fh.write(seq[j:j + 60] + "\n")
+                        exp.append(f"{name} {len(seq)}")
+                out = run(interp(fname) + [os.path.join("answers", fname), f], box).stdout
+                return ("pass" if norm(out) == "\n".join(exp) else "fail"), ""
+            if kind == "png_script":
+                run(interp(fname) + [os.path.join("answers", fname)], box)
+                png = os.path.join(box, "results", "2.5_lengths.png")
+                if not os.path.exists(png):
+                    return "fail", "لم يُنشأ الملف results/2.5_lengths.png."
+                size = png_size(png)
+                if not size or size[0] < 300 or size[1] < 200:
+                    return "fail", "الملف ليس صورة PNG صالحة أو أنها صغيرة جداً."
+                return "pass", ""
+            if kind == "cp2":
+                gff, vcf, by_type, per_gene = fake_gff_vcf(box, rng)
+                out = os.path.join(box, "cp2_out")
+                r = run(interp(fname) + [os.path.join("answers", fname), vcf, gff, out], box)
+                vc = os.path.join(out, "variant_counts.tsv")
+                pg = os.path.join(out, "per_gene.tsv")
+                if not os.path.exists(vc) or not os.path.exists(pg):
+                    return "fail", "لم يُنشأ variant_counts.tsv أو per_gene.tsv. " + (r.stderr.strip().splitlines() or [""])[-1][:100]
+                exp_vc = "feature_type n_variants\n" + "\n".join(f"{t} {by_type[t]}" for t in ("gene", "exon", "CDS", "intergenic"))
+                if norm(open(vc).read()) != exp_vc:
+                    return "fail", "الأرقام في variant_counts.tsv غير صحيحة."
+                exp_pg = "gene_id n_variants\n" + "\n".join(f"{g} {n}" for g, n in sorted(per_gene.items(), key=lambda x: (-x[1], x[0])))
+                if norm(open(pg).read()) != norm(exp_pg):
+                    return "fail", "per_gene.tsv غير صحيح أو غير مرتب كما هو مطلوب."
+                for name in ("by_feature.png", "qual_hist.png"):
+                    pth = os.path.join(out, name)
+                    if not os.path.exists(pth) or not png_size(pth):
+                        return "fail", f"الصورة {name} غير موجودة أو غير صالحة."
+                return "pass", ""
             if kind == "gc_script":
                 for k in range(3):
                     f = os.path.join(box, f"test{k}.fastq.gz")
