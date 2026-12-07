@@ -1,0 +1,7 @@
+sample_id	condition	fastq
+C1	control	C1.fastq.gz
+C2	control	C2.fastq.gz
+C3	control	C3.fastq.gz
+H1	heat	H1.fastq.gz
+H2	heat	H2.fastq.gz
+H3	heat	H3.fastq.gz

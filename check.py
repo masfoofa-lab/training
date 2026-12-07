@@ -38,7 +38,39 @@ EXPECTED = {
     "3.2": "0fae3b63579b6874902c61b0ed24a46d9e788d7f937b3fe9634fb16622a258e2",
     "3.3": "1cecf3d836dee3fdd33d7e2471050e87598ead1db052f158f865fbc3bd8e0468",
     "3.5": "bd8eaa77360ee46782632a45c62f07ae43117ec482b5b04c502ab5e84d349ffd",
+    "4.1": "0894f5789cff402bf6bc5948be5613bd6966f26284e22610c2572a2e71c74bee",
+    "4.7": "580c2abacbc7bb9c4f778a1857a2a043f165bedcbd8062aa079ea3bb4c64cabc",
 }
+
+# Stage 4 answers come from simulated data, so the true values are known.
+# They are packed here so the checker can compare your results with them.
+TRUTH4 = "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"
+
+
+def truth4():
+    import zlib, base64
+    return json.loads(zlib.decompress(base64.b64decode(TRUTH4)))
+
+
+def read_tsv(path):
+    lines = [l.rstrip("\n").split("\t") for l in open(path) if l.strip()]
+    return [dict(zip(lines[0], row)) for row in lines[1:]]
+
+
+def de_score(path, up, down):
+    rows = read_tsv(path)
+    if not rows or not {"gene_id", "log2FoldChange", "padj"} <= set(rows[0]):
+        return None, "الأعمدة المطلوبة: gene_id و log2FoldChange و padj."
+    sig = {}
+    for r in rows:
+        try:
+            if float(r["padj"]) < 0.05:
+                sig[r["gene_id"]] = float(r["log2FoldChange"])
+        except ValueError:
+            pass
+    hits = sum(1 for g in up if sig.get(g, 0) > 0) + sum(1 for g in down if sig.get(g, 0) < 0)
+    fp = sum(1 for g in sig if g not in up + down)
+    return (hits, len(up) + len(down), fp), ""
 
 PNG_OUT = {"2.5": "results/2.5_lengths.png", "3.4": "results/3.4_libsize.png"}
 
@@ -75,6 +107,14 @@ EXERCISES = {
     "3.4": ("3.4.R", "png_script", "احفظ الشكل بـ ggsave في results/3.4_libsize.png، وأنشئ المجلد أولاً.", False),
     "3.5": ("3.5.R", "output", "احسب CPM لكل عمود، ثم عدّ الجينات التي CPM >= 50 في 6 عينات على الأقل.", False),
     "3.6": ("3.6.qmd", "quarto", "يحتاج الملف عنواناً (title) و3 كتل كود R على الأقل، ثم شغّل quarto render.", True),
+    "4.1": ("4.1.txt", "text", "راجع الفرق بين GSE و GSM و SRR، وأدوات تنزيل SRA.", False),
+    "4.2": ("stage4/fastp_summary.tsv", "fastp", "يجب أن يحتوي الملف 6 عينات بأعمدة sample و reads_before و reads_after، من ملفات fastp JSON.", False),
+    "4.3": ("stage4/quant", "quant", "يجب أن يوجد answers/stage4/quant/SAMPLE.quant.sf لكل عينة من العينات الست.", False),
+    "4.4": ("stage4/deseq2_results.tsv", "deseq", "تأكد أن المستوى المرجعي هو control، وأن المقارنة heat مقابل control.", False),
+    "4.5": ("stage4/enrichment.tsv", "enrich", "استخدم الجينات المرتفعة (padj < 0.05 و log2FoldChange > 0) وكل جينات التحليل كخلفية (universe).", False),
+    "4.6": ("stage4/calls.vcf", "vcf_calls", "تأكد من فهرسة المرجع، وترتيب BAM وفهرسته، ثم bcftools mpileup | bcftools call -mv.", False),
+    "4.7": ("4.7.txt", "text", "راجع ما تقدّمه كل منصة: Xena و cBioPortal و recount3.", False),
+    "cp4": ("stage4/cp4/deseq2_results.tsv", "cp4", "شغّل خطّك كاملاً على data/rnaseq2 واحفظ النتائج في answers/stage4/cp4/.", False),
     "cp3": ("cp3_report.R", "cp3", "راجع: log2(CPM+1)، وأكثر 200 جين تبايناً، و prcomp(center=TRUE, scale.=FALSE).", False),
 }
 
@@ -190,6 +230,65 @@ def check(ex):
             if not log:
                 return "fail", "الملف موجود لكنه لم يُحفظ في commit بعد."
             return ("pass" if text else "fail"), ""
+        if kind == "fastp":
+            rows = read_tsv(path)
+            if len(rows) != 6 or not {"sample", "reads_before", "reads_after"} <= set(rows[0]):
+                return "fail", ""
+            for r in rows:
+                b, a = int(r["reads_before"]), int(r["reads_after"])
+                if b != 15000 or not (0.9 * b <= a <= b):
+                    return "fail", f"أرقام العينة {r['sample']} غير منطقية."
+            return "pass", ""
+        if kind == "quant":
+            tr = truth4()["tpm"]
+            for s_, true in tr.items():
+                f = os.path.join(path, f"{s_}.quant.sf")
+                if not os.path.exists(f):
+                    return "fail", f"الملف {s_}.quant.sf غير موجود."
+                q = {r["Name"]: float(r["TPM"]) for r in read_tsv(f)}
+                genes = sorted(true)
+                if set(q) != set(genes):
+                    return "fail", f"أسماء الجينات في {s_}.quant.sf غير مكتملة."
+                rk = lambda v: {g: i for i, g in enumerate(sorted(genes, key=lambda x: v[x]))}
+                ra, rb = rk(q), rk(true)
+                n = len(genes)
+                rho = 1 - 6 * sum((ra[g] - rb[g]) ** 2 for g in genes) / (n * (n * n - 1))
+                if rho < 0.9:
+                    return "fail", f"تقديرات {s_} بعيدة عن القيم الحقيقية (Spearman = {rho:.2f})."
+            return "pass", ""
+        if kind in ("deseq", "cp4"):
+            t = truth4()
+            up, down = (t["up1"], t["down1"]) if kind == "deseq" else (t["up2"], t["down2"])
+            if kind == "cp4" and not os.path.exists(os.path.join(ANS, "cp4_pipeline.sh")):
+                return "fail", "سكربت answers/cp4_pipeline.sh غير موجود."
+            score, msg = de_score(path, up, down)
+            if score is None:
+                return "fail", msg
+            hits, total, fp = score
+            if hits < 0.7 * total:
+                return "fail", f"وجدت {hits} من {total} جينات متغيرة حقيقياً. المطلوب 70% على الأقل."
+            if fp > 3:
+                return "fail", f"عدد كبير من النتائج الإيجابية الكاذبة ({fp})."
+            return "pass", ""
+        if kind == "enrich":
+            rows = read_tsv(path)
+            if not rows or "ID" not in rows[0] or "p.adjust" not in rows[0]:
+                return "fail", "الأعمدة المطلوبة: ID و p.adjust."
+            top = min(rows, key=lambda r: float(r["p.adjust"]))
+            return ("pass" if top["ID"] == truth4()["top_term"] else "fail"), ""
+        if kind == "vcf_calls":
+            calls = set()
+            for l in open(path):
+                if l.startswith("#") or not l.strip():
+                    continue
+                f = l.split("\t")
+                calls.add((int(f[1]), f[4]))
+            snvs = truth4()["snvs"]
+            found = sum(1 for p_, r_, a_ in snvs if (p_, a_) in calls)
+            extra = len(calls) - found
+            if found < 9 or extra > 3:
+                return "fail", f"وجدت {found} من 10 متغيرات حقيقية، و{extra} استدعاءات زائدة."
+            return "pass", ""
         if kind == "quarto":
             text = open(path, encoding="utf-8").read()
             if not text.lstrip().startswith("---") or "title:" not in text.split("---")[1]:
