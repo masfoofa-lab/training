@@ -11,7 +11,7 @@ Your answers live in the answers/ folder. Each answer script runs in a
 temporary copy of the repository, so nothing you do can damage the data.
 Only the Python standard library is used.
 """
-import gzip, hashlib, json, os, platform, random, shutil, subprocess, sys, tempfile
+import gzip, hashlib, json, math, os, platform, random, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ANS = os.path.join(ROOT, "answers")
@@ -39,6 +39,9 @@ EXPECTED = {
     "3.3": "1cecf3d836dee3fdd33d7e2471050e87598ead1db052f158f865fbc3bd8e0468",
     "3.5": "bd8eaa77360ee46782632a45c62f07ae43117ec482b5b04c502ab5e84d349ffd",
     "4.1": "0894f5789cff402bf6bc5948be5613bd6966f26284e22610c2572a2e71c74bee",
+    "5.1": "b60accd8a4a7c988a590db0a8bfdccfa79f9e309000b6a6824b5d99c798b737e",
+    "5.2": "1ddcd6ed818f0a9a192aba968c7745ccdfb510a598d5ba213eaac9f57f0082eb",
+    "5.4": "1dc7327d1bc21e878826619b7a9e3214a02fd347fd42f19ccd2f6049a8be15f8",
     "4.7": "580c2abacbc7bb9c4f778a1857a2a043f165bedcbd8062aa079ea3bb4c64cabc",
 }
 
@@ -50,6 +53,27 @@ TRUTH4 = "eNpVmc2OHTcOhd/lrg1BEn8k9S7ohbNPdoZhDBIDAYLYRtqZWQR+9zlkFSXejeFWV6koiv
 def truth4():
     import zlib, base64
     return json.loads(zlib.decompress(base64.b64decode(TRUTH4)))
+
+
+def xvg(path):
+    if not os.path.exists(path):
+        return []
+    vals = []
+    for l in open(path):
+        if l.startswith(("#", "@")) or not l.strip():
+            continue
+        vals.append(float(l.split()[1]))
+    return vals
+
+
+def rmsf_ok(path):
+    rows = read_tsv(path)
+    if len(rows) != 129 or not {"resid", "rmsf_A"} <= set(rows[0]):
+        return False, "يجب أن يحتوي الجدول 129 سطراً بالعمودين resid و rmsf_A."
+    v = [float(r["rmsf_A"]) for r in rows]
+    if min(v) <= 0 or max(v) > 10:
+        return False, "قيم RMSF خارج المدى المعقول (0 إلى 10 Å)."
+    return True, ""
 
 
 def read_tsv(path):
@@ -115,6 +139,15 @@ EXERCISES = {
     "4.6": ("stage4/calls.vcf", "vcf_calls", "تأكد من فهرسة المرجع، وترتيب BAM وفهرسته، ثم bcftools mpileup | bcftools call -mv.", False),
     "4.7": ("4.7.txt", "text", "راجع ما تقدّمه كل منصة: Xena و cBioPortal و recount3.", False),
     "cp4": ("stage4/cp4/deseq2_results.tsv", "cp4", "شغّل خطّك كاملاً على data/rnaseq2 واحفظ النتائج في answers/stage4/cp4/.", False),
+    "5.1": ("5.1.py", "output", "عدّ الأحماض الأمينية القياسية فقط (is_aa)، وجزيئات الماء اسمها HOH.", False),
+    "5.2": ("5.2.py", "output", "قيمة pLDDT مخزنة في عمود B-factor. استخدم ذرة CA لكل حمض أميني.", False),
+    "5.3": ("stage5/5.3_lysozyme.png", "png_file", "احفظ الصورة من ChimeraX بالأمر save بعرض 1200 بكسل على الأقل.", False),
+    "5.4": ("5.4.py", "output", "ابحث حول كل ذرات Trp62 بنصف قطر 5 Å، واستبعد الحمض نفسه، ورتّب حسب الرقم.", False),
+    "5.5": ("stage5/docked.pdbqt", "docking", "راجع مركز الصندوق وحجمه حول موقع البنزين في البلورة.", False),
+    "5.6": ("stage5/md/em_potential.xvg", "em", "يجب أن تنخفض الطاقة الكامنة وتنتهي بقيمة سالبة كبيرة. راجع خطوات البناء.", False),
+    "5.7": ("stage5/md", "equil", "راجع ملفات nvt_temperature.xvg و npt_density.xvg و rmsd.xvg.", False),
+    "5.8": ("stage5/rmsf.tsv", "rmsf", "يجب أن يحتوي الجدول 129 سطراً (حمضاً أمينياً) بالأعمدة resid و resname و rmsf_A.", False),
+    "cp5": ("stage5/cp5", "cp5", "راجع قائمة الملفات المطلوبة في مشروع المرحلة 5.", False),
     "cp3": ("cp3_report.R", "cp3", "راجع: log2(CPM+1)، وأكثر 200 جين تبايناً، و prcomp(center=TRUE, scale.=FALSE).", False),
 }
 
@@ -230,6 +263,71 @@ def check(ex):
             if not log:
                 return "fail", "الملف موجود لكنه لم يُحفظ في commit بعد."
             return ("pass" if text else "fail"), ""
+        if kind == "png_file":
+            size = png_size(path)
+            if not size or size[0] < 800 or size[1] < 500:
+                return "fail", "الملف ليس صورة PNG أو أن دقتها أقل من 800×500."
+            return "pass", ""
+        if kind == "docking":
+            pdb = os.path.join(ROOT, "data", "structure", "181L.pdb")
+            cry = [tuple(float(l[30 + 8 * i:38 + 8 * i]) for i in range(3))
+                   for l in open(pdb) if l.startswith("HETATM") and l[17:20] == "BNZ"]
+            pose = []
+            for l in open(path):
+                if l.startswith("ENDMDL"):
+                    break
+                if l.startswith(("ATOM", "HETATM")) and l[77:79].strip() not in ("H", "HD"):
+                    pose.append(tuple(float(l[30 + 8 * i:38 + 8 * i]) for i in range(3)))
+            if len(pose) != 6:
+                return "fail", f"الوضعية الأولى فيها {len(pose)} ذرات ثقيلة، والبنزين فيه 6."
+            d = [min(math.dist(p, c) for c in cry) for p in pose]
+            rmsd = math.sqrt(sum(x * x for x in d) / len(d))
+            if rmsd > 2.0:
+                return "fail", f"أفضل وضعية تبعد {rmsd:.2f} Å عن البلورة. المطلوب 2 Å أو أقل."
+            return "pass", ""
+        if kind == "em":
+            vals = xvg(path)
+            if len(vals) < 10 or vals[-1] >= vals[0] or vals[-1] > -1e5:
+                return "fail", ""
+            return "pass", ""
+        if kind == "equil":
+            t = xvg(os.path.join(path, "nvt_temperature.xvg"))
+            d = xvg(os.path.join(path, "npt_density.xvg"))
+            r = xvg(os.path.join(path, "rmsd.xvg"))
+            if not t or abs(sum(t) / len(t) - 300) > 5:
+                return "fail", "متوسط درجة الحرارة في NVT ليس قريباً من 300 K."
+            if not d or not 980 <= sum(d) / len(d) <= 1030:
+                return "fail", "متوسط الكثافة في NPT ليس قريباً من كثافة الماء."
+            if len(r) < 50 or max(r) > 0.6:
+                return "fail", "ملف RMSD قصير (أقل من 50 نقطة) أو أن القيم كبيرة جداً (> 0.6 nm)."
+            return "pass", ""
+        if kind == "rmsf":
+            ok, msg = rmsf_ok(path)
+            return ("pass" if ok else "fail"), msg
+        if kind == "cp5":
+            if not os.path.exists(os.path.join(ANS, "cp5_run.sh")):
+                return "fail", "السكربت answers/cp5_run.sh غير موجود."
+            need = ["mutant.pdb", "rmsd_wt.xvg", "rmsd_mut.xvg", "rmsf_wt.tsv", "rmsf_mut.tsv", "report.md"]
+            missing = [n for n in need if not os.path.exists(os.path.join(path, n))]
+            if missing:
+                return "fail", "ملفات ناقصة: " + "، ".join(missing)
+            res = {}
+            for l in open(os.path.join(path, "mutant.pdb")):
+                if l.startswith("ATOM") and l[12:16].strip() == "CA":
+                    res[int(l[22:26])] = l[17:20]
+            if len(res) != 129 or res.get(62) != "TYR":
+                return "fail", "mutant.pdb يجب أن يحتوي 129 حمضاً، والحمض 62 فيه TYR."
+            for n in ("rmsd_wt.xvg", "rmsd_mut.xvg"):
+                r = xvg(os.path.join(path, n))
+                if len(r) < 50 or max(r) > 0.6:
+                    return "fail", f"{n} قصير أو قيمه كبيرة جداً."
+            for n in ("rmsf_wt.tsv", "rmsf_mut.tsv"):
+                ok, msg = rmsf_ok(os.path.join(path, n))
+                if not ok:
+                    return "fail", f"{n}: {msg}"
+            if len(open(os.path.join(path, "report.md"), encoding="utf-8").read().split()) < 80:
+                return "fail", "report.md قصير جداً. اكتب 80 كلمة على الأقل."
+            return "pass", ""
         if kind == "fastp":
             rows = read_tsv(path)
             if len(rows) != 6 or not {"sample", "reads_before", "reads_after"} <= set(rows[0]):
