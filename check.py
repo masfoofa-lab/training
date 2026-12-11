@@ -148,6 +148,7 @@ EXERCISES = {
     "5.7": ("stage5/md", "equil", "راجع ملفات nvt_temperature.xvg و npt_density.xvg و rmsd.xvg.", False),
     "5.8": ("stage5/rmsf.tsv", "rmsf", "يجب أن يحتوي الجدول 129 سطراً (حمضاً أمينياً) بالأعمدة resid و resname و rmsf_A.", False),
     "cp5": ("stage5/cp5", "cp5", "راجع قائمة الملفات المطلوبة في مشروع المرحلة 5.", False),
+    "cap": ("capstone", "capstone", "راجع قائمة الملفات والأقسام المطلوبة في stage6/capstone.md.", False),
     "cp3": ("cp3_report.R", "cp3", "راجع: log2(CPM+1)، وأكثر 200 جين تبايناً، و prcomp(center=TRUE, scale.=FALSE).", False),
 }
 
@@ -327,6 +328,31 @@ def check(ex):
                     return "fail", f"{n}: {msg}"
             if len(open(os.path.join(path, "report.md"), encoding="utf-8").read().split()) < 80:
                 return "fail", "report.md قصير جداً. اكتب 80 كلمة على الأقل."
+            return "pass", ""
+        if kind == "capstone":
+            import re
+            readme = os.path.join(path, "README.md")
+            if not os.path.exists(readme):
+                return "fail", "الملف answers/capstone/README.md غير موجود."
+            text = open(readme, encoding="utf-8").read()
+            heads = [h.strip().lower() for h in re.findall(r"^##\s+(.+)$", text, flags=re.M)]
+            need = ["question", "data", "methods", "results", "limitations", "reproduce"]
+            missing = [n for n in need if not any(h.startswith(n) for h in heads)]
+            if missing:
+                return "fail", "أقسام ناقصة في README.md: " + "، ".join(missing)
+            if len(text.split()) < 600:
+                return "fail", f"README.md فيه {len(text.split())} كلمة. المطلوب 600 على الأقل."
+            if not re.search(r"\b(GSE\d+|SRR\d+|SRP\d+|PRJNA\d+|E-MTAB-\d+|AF-[A-Z0-9]+-F\d|[1-9][A-Z][A-Z0-9]{2})\b", text):
+                return "fail", "اذكر في README.md أرقام إدخال البيانات العامة (مثل GSE أو SRR أو رقم PDB أو AlphaFold)."
+            figs = [f for f in os.listdir(os.path.join(path, "figures"))] if os.path.isdir(os.path.join(path, "figures")) else []
+            figs = [f for f in figs if f.lower().endswith(".png") and png_size(os.path.join(path, "figures", f))]
+            if len(figs) < 3:
+                return "fail", "يجب أن يحتوي مجلد figures/ على 3 صور PNG على الأقل."
+            for f in ("run_all.sh", "environment.yml"):
+                if not os.path.exists(os.path.join(path, f)):
+                    return "fail", f"الملف {f} غير موجود."
+            if not any(n.endswith((".py", ".R", ".sh")) for n in os.listdir(os.path.join(path, "scripts"))) if os.path.isdir(os.path.join(path, "scripts")) else True:
+                return "fail", "ضع سكربتات التحليل في مجلد scripts/."
             return "pass", ""
         if kind == "fastp":
             rows = read_tsv(path)
@@ -598,6 +624,14 @@ def main():
     done = sum(1 for _, s, _ in results if s == "pass")
     total = sum(1 for _, s, _ in results if s != "skip")
     print(f"\nالنتيجة: {done} من {total} تمارين صحيحة.")
+    milestones = ["cp1", "cp2", "cp3", "cp4", "cp5", "cap"]
+    passed = {ex for ex, st, _ in results if st == "pass"}
+    if all(m in [e for e, _, _ in results] for m in milestones):
+        if all(m in passed for m in milestones):
+            print("🎓 كل مشاريع المراحل والمشروع الختامي ناجحة فحصاً آلياً. أرسل رابطك للمراجعة النهائية.")
+        else:
+            left = [m for m in milestones if m not in passed]
+            print("المتبقي قبل المراجعة النهائية: " + "، ".join(left))
     if summary:
         with open(summary, "a") as fh:
             fh.write("| Exercise | Result |\n|---|---|\n")
