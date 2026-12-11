@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Masfoofa Lab automatic checker.
+"""Masfoofa automatic checker.
 
 Usage:
     python3 check.py            # check every exercise
